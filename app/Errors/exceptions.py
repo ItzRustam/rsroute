@@ -7,53 +7,55 @@
 class RSRouteError(Exception):
     """Base exception for all RSRoute exceptions."""
 
-    pass
+    status_code = 500
 
 
 class AuthenticationError(RSRouteError):
     """Raised when authentication fails."""
 
-    pass
+    status_code = 401
 
 
 class InvalidMasterKey(RSRouteError):
     """Raised when the master key format is invalid."""
 
-    pass
+    status_code = 401
+
 
 class InvalidAPIkey(RSRouteError):
     """Raised when the API key is Invalid or Not Given"""
-    pass
+
+    status_code = 503
 
 
 class UnsupportedProvider(RSRouteError):
     """Raised when an unsupported provider is requested."""
 
-    pass
+    status_code = 400
 
 
 class ProviderNotConfigured(RSRouteError):
     """Raised when a provider is not configured."""
 
-    pass
+    status_code = 500
 
 
 class InvalidRequest(RSRouteError):
     """Raised when a request is invalid."""
 
-    pass
+    status_code = 400
 
 
 class ProviderConnectionError(RSRouteError):
     """Raised when a provider cannot be reached."""
 
-    pass
+    status_code = 502
 
 
 class GenerationError(RSRouteError):
     """Raised when text generation fails."""
 
-    pass
+    status_code = 502
 
 
 if __name__ == "__main__":
