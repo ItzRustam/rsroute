@@ -127,11 +127,8 @@ END_POINTS : Dict[str, str] = {
 }
 
 
-def check_status(status_code):
-    if int(status_code) == 200:
-        return True
-    else:
-        return False
+def check_status(status_code, expected_status=200):
+    return int(status_code) == int(expected_status)
 
 class check_server:
     """
@@ -157,7 +154,7 @@ class check_server:
     @staticmethod
     def check_gemini_without_key():
         response = rq.post(url=f"{END_POINTS['gemini']}/chat", params=DATA_WMK)
-        return check_status(status_code=response.status_code), response.json()
+        return check_status(status_code=response.status_code, expected_status=401), response.json()
 
     @staticmethod
     def check_gemini_agent_with_key():
@@ -167,7 +164,7 @@ class check_server:
     @staticmethod
     def check_gemini_agent_without_key():
         response = rq.post(url=f"{END_POINTS['gemini']}/agent", json=AGENT_DATA_WMK)
-        return check_status(status_code=response.status_code), response.json()
+        return check_status(status_code=response.status_code, expected_status=401), response.json()
 
     @staticmethod
     def check_mistral_with_key():
@@ -185,7 +182,7 @@ class check_server:
         del data["thinking_budget"]
         del data["thinking_level"]
         response = rq.post(url=f"{END_POINTS['mistral']}/chat", params=data)
-        return check_status(status_code=response.status_code), response.json()
+        return check_status(status_code=response.status_code, expected_status=401), response.json()
 
     @staticmethod
     def check_mistral_agent_with_key():
@@ -203,7 +200,7 @@ class check_server:
         del data["thinking_level"]
         data["model"] = "mistral-small-2603"
         response = rq.post(url=f"{END_POINTS['mistral']}/agent", json=data)
-        return check_status(status_code=response.status_code), response.json()
+        return check_status(status_code=response.status_code, expected_status=401), response.json()
 
     @staticmethod
     def check_groq_with_key():
@@ -225,7 +222,7 @@ class check_server:
         del data["top_p"]
         data["model"] = "openai/gpt-oss-120b"
         response = rq.post(url=f"{END_POINTS['groq']}/chat", params=data)
-        return check_status(status_code=response.status_code), response.json()
+        return check_status(status_code=response.status_code, expected_status=401), response.json()
 
     @staticmethod
     def check_groq_agent_with_key():
@@ -245,7 +242,7 @@ class check_server:
         del data["top_p"]
         data["model"] = "openai/gpt-oss-120b"
         response = rq.post(url=f"{END_POINTS['groq']}/agent", json=data)
-        return check_status(status_code=response.status_code), response.json()
+        return check_status(status_code=response.status_code, expected_status=401), response.json()
 
     @staticmethod
     def check_gemini_params():
@@ -282,7 +279,7 @@ class check_server:
         data["model"] = "deepseek/deepseek-v4.1-flash"
         data["max_tokens"] = 4096
         response = rq.post(url=f"{END_POINTS['openrouter']}/chat", params=data)
-        return check_status(status_code=response.status_code), response.json()
+        return check_status(status_code=response.status_code, expected_status=401), response.json()
 
     @staticmethod
     def check_openrouter_agent_with_key():
@@ -304,7 +301,7 @@ class check_server:
         data["model"] = "deepseek/deepseek-v4.1-flash"
         data["max_tokens"] = 4096
         response = rq.post(url=f"{END_POINTS['openrouter']}/agent", json=data)
-        return check_status(status_code=response.status_code), response.json()
+        return check_status(status_code=response.status_code, expected_status=401), response.json()
 
     @staticmethod
     def check_openrouter_params():
@@ -329,7 +326,7 @@ class check_server:
         del data["top_p"]
         data["model"] = "gpt-6-luna"
         response = rq.post(url=f"{END_POINTS['openai']}/chat", params=data)
-        return check_status(status_code=response.status_code), response.json()
+        return check_status(status_code=response.status_code, expected_status=401), response.json()
 
     @staticmethod
     def check_openai_agent_with_key():
@@ -349,7 +346,7 @@ class check_server:
         del data["top_p"]
         data["model"] = "gpt-6-luna"
         response = rq.post(url=f"{END_POINTS['openai']}/agent", json=data)
-        return check_status(status_code=response.status_code), response.json()
+        return check_status(status_code=response.status_code, expected_status=401), response.json()
 
     @staticmethod
     def check_openai_params():

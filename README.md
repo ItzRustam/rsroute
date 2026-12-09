@@ -9,6 +9,9 @@
 > [NOTE]
 > This project is under active development. APIs may change between releases.
 
+## WARNING
+> RSRoute Error schema has been changed in this version. RSRoute Python SDK is not usable right now, And Guide also need updates, This warning will be removed when all these Issues will be fixed
+
 ---
 
 ## Why RSRoute?

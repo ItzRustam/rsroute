@@ -7,18 +7,21 @@
 """TODO: /embed end point for embedding models"""
 
 from app.providers import MistralAI, MistralAgent
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, status
 from app.Errors import *
 from dotenv import load_dotenv
 from typing import Dict, List, Any, Optional
 import os
-from app.auth import auth_exits, auth
+from app.auth import auth_exits
 from app.server.tools import (
     ResponseTemplate,
     convertResponse,
     AgentTemplate,
     convertAgentResponse,
     PARAMS_INFO,
+    authenticate_request,
+    send_error_response,
+    classify_runtime_error,
 )
 from app.defaults import DEFAULT_MISTRAL_MODEL, MAX_TOKENS, TEMPERATURE, MAX_RETRIES, QUERY
 
@@ -54,51 +57,71 @@ def chat(
          ):
     if not isinstance(query, list):
         query = [query]
-    # Base Initialization
-    LOGIN = False
+
     ERROR = "No Error Found"
-    if AUTH_ENABLE:
-        try:
-            LOGIN = auth(master_key=master_key)
-        except Exception as E:
-            LOGIN = False
-            ERROR = str(E)
-            # Return Auth Error
-            response = ResponseTemplate(content="Authentication Failed", error=ERROR, login=LOGIN, query=query,
-                                        auth=AUTH_ENABLE)
-            return response.model_dump()
+    LOGIN, auth_error = authenticate_request(
+        auth_enabled=AUTH_ENABLE,
+        master_key=master_key,
+        query=query,
+        template_cls=ResponseTemplate,
+    )
+    if auth_error is not None:
+        return auth_error
 
-    else:
-        pass
-        # pass your Time without a password to your APIs
+    if not os.getenv("MISTRAL_API_KEY"):
+        return send_error_response(
+            template_cls=ResponseTemplate,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content="Invalid Request",
+            error="No MistralAI API Key Found, try to edit `.env`",
+            login=LOGIN,
+            query=query,
+            auth_enabled=AUTH_ENABLE,
+        )
 
-    if os.getenv("MISTRAL_API_KEY"):
-        pass  # Key Passed
-    else:
-        response = ResponseTemplate(content="Invalid Request", error="No MistralAI API Key Found, try to edit `.env`",
-                                    login=LOGIN, query=query, auth=AUTH_ENABLE)
-        return response.model_dump()
-
-    model_instance: MistralAI = MistralAI(api_key=os.getenv("MISTRAL_API_KEY"),
-                                          model=model,
-                                          temperature=temperature,
-                                          max_tokens=max_tokens,
-                                          top_p=top_p,
-                                          max_retries=max_retries,
-                                          end_point=end_point,
-                                          )
+    try:
+        model_instance: MistralAI = MistralAI(
+            api_key=os.getenv("MISTRAL_API_KEY"),
+            model=model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            top_p=top_p,
+            max_retries=max_retries,
+            end_point=end_point,
+        )
+    except Exception as E:
+        return send_error_response(
+            template_cls=ResponseTemplate,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content="Invalid Request",
+            error=str(E),
+            login=LOGIN,
+            query=query,
+            auth_enabled=AUTH_ENABLE,
+        )
 
     try:
         result = model_instance(query)  # getting result
     except Exception as E:
-        response = ResponseTemplate(content="Request Error", error=str(E),
-                                    login=LOGIN, query=query, auth=AUTH_ENABLE)
-
-        return response.model_dump()
+        return send_error_response(
+            template_cls=ResponseTemplate,
+            status_code=classify_runtime_error(E),
+            content="Request Error",
+            error=str(E),
+            login=LOGIN,
+            query=query,
+            auth_enabled=AUTH_ENABLE,
+        )
     else:
         # output for request
-        return convertResponse(response=result, query=query, error=ERROR, auth=AUTH_ENABLE, login=LOGIN,
-                               initlized_params=model_instance.get_params())
+        return convertResponse(
+            response=result,
+            query=query,
+            error=ERROR,
+            auth=AUTH_ENABLE,
+            login=LOGIN,
+            initlized_params=model_instance.get_params(),
+        )
 
 
 @router.post("/agent")
@@ -117,38 +140,26 @@ def agent(
     if not isinstance(query, list):
         query = [query]
 
-    # Base Initialization
-    LOGIN = False
     ERROR = "No Error Found"
-    if AUTH_ENABLE:
-        try:
-            LOGIN = auth(master_key=master_key)
-        except Exception as E:
-            LOGIN = False
-            ERROR = str(E)
-            # Return Auth Error
-            response = AgentTemplate(
-                content="Authentication Failed",
-                error=ERROR,
-                login=LOGIN,
-                query=query,
-                auth=AUTH_ENABLE
-            )
-            return response.model_dump()
-    else:
-        pass
+    LOGIN, auth_error = authenticate_request(
+        auth_enabled=AUTH_ENABLE,
+        master_key=master_key,
+        query=query,
+        template_cls=AgentTemplate,
+    )
+    if auth_error is not None:
+        return auth_error
 
-    if os.getenv("MISTRAL_API_KEY"):
-        pass  # Key Passed
-    else:
-        response = AgentTemplate(
+    if not os.getenv("MISTRAL_API_KEY"):
+        return send_error_response(
+            template_cls=AgentTemplate,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content="Invalid Request",
             error="No MistralAI API Key Found, try to edit `.env`",
             login=LOGIN,
             query=query,
-            auth=AUTH_ENABLE
+            auth_enabled=AUTH_ENABLE,
         )
-        return response.model_dump()
 
     try:
         model_instance: MistralAgent = MistralAgent(
@@ -159,29 +170,31 @@ def agent(
             top_p=top_p,
             max_retries=max_retries,
             end_point=end_point,
-            tools_info=tools_info
+            tools_info=tools_info,
         )
     except Exception as E:
-        response = AgentTemplate(
+        return send_error_response(
+            template_cls=AgentTemplate,
+            status_code=status.HTTP_400_BAD_REQUEST,
             content="Invalid Request",
             error=str(E),
             login=LOGIN,
             query=query,
-            auth=AUTH_ENABLE
+            auth_enabled=AUTH_ENABLE,
         )
-        return response.model_dump()
 
     try:
         result = model_instance(query)  # getting result
     except Exception as E:
-        response = AgentTemplate(
+        return send_error_response(
+            template_cls=AgentTemplate,
+            status_code=classify_runtime_error(E),
             content="Request Error",
             error=str(E),
             login=LOGIN,
             query=query,
-            auth=AUTH_ENABLE
+            auth_enabled=AUTH_ENABLE,
         )
-        return response.model_dump()
     else:
         # output for request
         return convertAgentResponse(
@@ -190,7 +203,7 @@ def agent(
             error=ERROR,
             auth=AUTH_ENABLE,
             login=LOGIN,
-            initlized_params=model_instance.get_params()
+            initlized_params=model_instance.get_params(),
         )
 
 

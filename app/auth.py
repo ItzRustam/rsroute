@@ -42,19 +42,20 @@ def auth(master_key : str = None) -> bool:
 
     if master_key is None:
         raise AuthenticationError("Invalid `master_key`, `None`")
-    
-    if not(master_key.startswith("RSRoute_")):
+
+    if not master_key.startswith("RSRoute_"):
         raise InvalidMasterKey("given master_key should start with `RSRoute_`.")
-    
+
     # Will handle not start RSRoute_ & Empty Password both at once.
-    if not(os.getenv("RSRoute_MASTER_KEY").startswith("RSRoute_")):
-        raise InvalidMasterKey("Master Key is not started with `RSRoute_`, try to edit `.env`")
-    
-    if len(os.getenv("RSRoute_MASTER_KEY")) < 14:
-        raise InvalidMasterKey("Master Key can't be smaller than 6. (14)")
-    
-    if master_key == os.getenv("RSRoute_MASTER_KEY"):
-        return True # Able to Login.
+    server_master_key = os.getenv("RSRoute_MASTER_KEY")
+    if not server_master_key or not server_master_key.startswith("RSRoute_"):
+        raise ProviderNotConfigured("Master Key is not started with `RSRoute_`, try to edit `.env`")
+
+    if len(server_master_key) < 14:
+        raise ProviderNotConfigured("Master Key can't be smaller than 6. (14)")
+
+    if master_key == server_master_key:
+        return True  # Able to Login.
     else:
         raise AuthenticationError("Invalid `master_key`. Input correct `master_key`")
     

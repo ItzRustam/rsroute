@@ -22,6 +22,7 @@ from tests import (
     test_openrouter_endpoints,
     test_openai_endpoints,
     test_agent_endpoints,
+    test_status_codes,
 )
 from tests.gemini_agent_test import (
     case_tools_none,
@@ -558,6 +559,7 @@ def base_estimator_testing():
         ("TestCase #6 - OpenRouter chat & parameters endpoints (/v1/openrouter/chat, /v1/openrouter/parameters)", test_openrouter_endpoints),
         ("TestCase #7 - OpenAI chat, agent & parameters endpoints (/v1/openai/chat, /v1/openai/agent, /v1/openai/parameters)", test_openai_endpoints),
         ("TestCase #8 - Agent endpoints (/v1/gemini/agent, /v1/groq/agent, /v1/mistral/agent, /v1/openrouter/agent, /v1/openai/agent)", test_agent_endpoints),
+        ("TestCase #9 - HTTP status code mapping (200, 400, 401, 429, 500, 502, 503, 504)", test_status_codes),
     ]
 
     passed = 0
