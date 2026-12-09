@@ -145,19 +145,28 @@ def test_groq_endpoints():
 
     # Test chat endpoint with invalid master key (when auth enabled)
     res_chat_bad_auth = client.post("/v1/groq/chat", json={"query": "Hello", "master_key": "bad_key", "max_retries": 0})
-    assert res_chat_bad_auth.status_code == 200
+    assert res_chat_bad_auth.status_code == 401
+    assert res_chat_bad_auth.json().get("status_code") == 401
     assert res_chat_bad_auth.json().get("login") is False
 
-    # Test chat endpoint with valid master key but without GROQ_API_KEY
-    res_chat_valid_auth = client.post("/v1/groq/chat", json={"query": "Hello", "master_key": "RSRoute_my_key", "max_retries": 0})
-    assert res_chat_valid_auth.status_code == 200
-    assert "login" in res_chat_valid_auth.json()
+    # Test chat endpoint with valid master key (503 when GROQ_API_KEY missing)
+    import os
+    orig_groq = os.environ.pop("GROQ_API_KEY", None)
+    try:
+        res_chat_valid_auth = client.post("/v1/groq/chat", json={"query": "Hello", "master_key": "RSRoute_my_key", "max_retries": 0})
+        assert res_chat_valid_auth.status_code == 503
+        assert res_chat_valid_auth.json().get("status_code") == 503
+        assert "login" in res_chat_valid_auth.json()
+    finally:
+        if orig_groq is not None:
+            os.environ["GROQ_API_KEY"] = orig_groq
 
     return True, "Groq endpoints /v1/groq/chat & /v1/groq/parameters passed"
 
 
 def test_openrouter_endpoints():
     """Verify /v1/openrouter/chat and /v1/openrouter/parameters endpoints."""
+    import os
     server = create_server()
     client = TestClient(server)
 
@@ -182,13 +191,20 @@ def test_openrouter_endpoints():
 
     # Test chat endpoint with invalid master key (when auth enabled)
     res_chat_bad_auth = client.post("/v1/openrouter/chat", json={"query": "Hello", "master_key": "bad_key", "max_retries": 0})
-    assert res_chat_bad_auth.status_code == 200
+    assert res_chat_bad_auth.status_code == 401
+    assert res_chat_bad_auth.json().get("status_code") == 401
     assert res_chat_bad_auth.json().get("login") is False
 
-    # Test chat endpoint with valid master key
-    res_chat_valid_auth = client.post("/v1/openrouter/chat", json={"query": "Hello", "master_key": "RSRoute_my_key", "max_retries": 0})
-    assert res_chat_valid_auth.status_code == 200
-    assert "login" in res_chat_valid_auth.json()
+    # Test chat endpoint with valid master key (503 when OPENROUTER_API_KEY missing)
+    orig_or = os.environ.pop("OPENROUTER_API_KEY", None)
+    try:
+        res_chat_valid_auth = client.post("/v1/openrouter/chat", json={"query": "Hello", "master_key": "RSRoute_my_key", "max_retries": 0})
+        assert res_chat_valid_auth.status_code == 503
+        assert res_chat_valid_auth.json().get("status_code") == 503
+        assert "login" in res_chat_valid_auth.json()
+    finally:
+        if orig_or is not None:
+            os.environ["OPENROUTER_API_KEY"] = orig_or
 
     return True, "OpenRouter endpoints /v1/openrouter/chat & /v1/openrouter/parameters passed"
 
@@ -220,7 +236,8 @@ def test_openai_endpoints():
 
     # Test chat endpoint with invalid master key (when auth enabled)
     res_chat_bad_auth = client.post("/v1/openai/chat", json={"query": "Hello", "master_key": "bad_key", "max_retries": 0})
-    assert res_chat_bad_auth.status_code == 200
+    assert res_chat_bad_auth.status_code == 401
+    assert res_chat_bad_auth.json().get("status_code") == 401
     assert res_chat_bad_auth.json().get("login") is False
 
     # Test chat endpoint with valid master key but without OPENAI_API_KEY
@@ -231,14 +248,16 @@ def test_openai_endpoints():
         os.environ.pop("OPENAI_ORG_ID", None)
 
         res_chat_no_key = client.post("/v1/openai/chat", json={"query": "Hello", "master_key": "RSRoute_my_key", "max_retries": 0})
-        assert res_chat_no_key.status_code == 200
+        assert res_chat_no_key.status_code == 503
+        assert res_chat_no_key.json().get("status_code") == 503
         assert res_chat_no_key.json().get("login") is True
         assert "No OpenAI API Key Found" in res_chat_no_key.json().get("error", "")
 
         # With OPENAI_API_KEY set, but no organization_id provided or in env
         os.environ["OPENAI_API_KEY"] = "sk-fake-key"
         res_chat_no_org = client.post("/v1/openai/chat", json={"query": "Hello", "master_key": "RSRoute_my_key", "max_retries": 0})
-        assert res_chat_no_org.status_code == 200
+        assert res_chat_no_org.status_code == 400
+        assert res_chat_no_org.json().get("status_code") == 400
         assert "No OpenAI Organization ID Found" in res_chat_no_org.json().get("error", "")
 
         # Test agent endpoint with invalid master key
@@ -248,7 +267,8 @@ def test_openai_endpoints():
             "tools_info": [WEB_SEARCH_TOOL],
             "max_retries": 0,
         })
-        assert res_agent_bad_auth.status_code == 200
+        assert res_agent_bad_auth.status_code == 401
+        assert res_agent_bad_auth.json().get("status_code") == 401
         assert res_agent_bad_auth.json().get("login") is False
         assert "tool_calls" in res_agent_bad_auth.json()
 
@@ -259,9 +279,21 @@ def test_openai_endpoints():
             "tools_info": [WEB_SEARCH_TOOL],
             "max_retries": 0,
         })
-        assert res_agent_no_org.status_code == 200
+        assert res_agent_no_org.status_code == 400
+        assert res_agent_no_org.json().get("status_code") == 400
         assert "No OpenAI Organization ID Found" in res_agent_no_org.json().get("error", "")
         assert "tool_calls" in res_agent_no_org.json()
+
+        # Test agent endpoint with invalid tools_info -> 400
+        res_agent_bad_tools = client.post("/v1/openai/agent", json={
+            "query": "Hello",
+            "master_key": "RSRoute_my_key",
+            "organization_id": "org-test",
+            "tools_info": [],
+            "max_retries": 0,
+        })
+        assert res_agent_bad_tools.status_code == 400
+        assert res_agent_bad_tools.json().get("status_code") == 400
     finally:
         if orig_key is not None:
             os.environ["OPENAI_API_KEY"] = orig_key
@@ -296,7 +328,8 @@ def test_agent_endpoints():
             "tools_info": [WEB_SEARCH_TOOL],
             "max_retries": 0,
         })
-        assert res_bad.status_code == 200, f"{ep} expected 200, got {res_bad.status_code}"
+        assert res_bad.status_code == 401, f"{ep} expected 401, got {res_bad.status_code}"
+        assert res_bad.json().get("status_code") == 401
         assert res_bad.json().get("login") is False, f"{ep} login should be False with invalid key"
         assert "tool_calls" in res_bad.json(), f"{ep} must return tool_calls field in AgentTemplate"
 
@@ -307,9 +340,118 @@ def test_agent_endpoints():
             "tools_info": [WEB_SEARCH_TOOL],
             "max_retries": 0,
         })
-        assert res_valid.status_code == 200, f"{ep} expected 200, got {res_valid.status_code}"
+        assert res_valid.status_code in (200, 400, 429, 502, 503, 504), f"{ep} unexpected status {res_valid.status_code}"
+        assert res_valid.json().get("status_code") == res_valid.status_code
         assert "login" in res_valid.json(), f"{ep} must return login status"
         assert "tool_calls" in res_valid.json(), f"{ep} must return tool_calls field"
 
     return True, "All agent endpoints (/v1/gemini/agent, /v1/groq/agent, /v1/mistral/agent, /v1/openrouter/agent, /v1/openai/agent) passed"
+
+
+def test_status_codes():
+    """Verify HTTP status codes and JSON status_code fields across all error & success paths."""
+    import os
+    from unittest.mock import patch, MagicMock
+    from langchain_core.messages import AIMessage
+    from app.server.tools import classify_runtime_error
+
+    server = create_server()
+    client = TestClient(server)
+
+    # 1. 200 OK on root and parameter endpoints
+    assert client.get("/").status_code == 200
+    for ep in [
+        "/v1/gemini/parameters",
+        "/v1/mistral/parameters",
+        "/v1/groq/parameters",
+        "/v1/openrouter/parameters",
+        "/v1/openai/parameters",
+    ]:
+        assert client.get(ep).status_code == 200
+
+    # 2. 401 Unauthorized on bad master_key across all /chat and /agent endpoints
+    all_post_endpoints = [
+        "/v1/gemini/chat", "/v1/gemini/agent",
+        "/v1/mistral/chat", "/v1/mistral/agent",
+        "/v1/groq/chat", "/v1/groq/agent",
+        "/v1/openrouter/chat", "/v1/openrouter/agent",
+        "/v1/openai/chat", "/v1/openai/agent",
+    ]
+    for ep in all_post_endpoints:
+        res = client.post(ep, json={"query": "Hello", "master_key": "bad_key", "max_retries": 0})
+        assert res.status_code == 401, f"{ep} expected 401, got {res.status_code}"
+        assert res.json().get("status_code") == 401
+
+    # 3. 500 Internal Server Error when server RSRoute_MASTER_KEY is misconfigured
+    orig_master = os.environ.get("RSRoute_MASTER_KEY")
+    try:
+        os.environ["RSRoute_MASTER_KEY"] = "invalid_server_key"
+        res_500 = client.post("/v1/groq/chat", json={"query": "Hello", "master_key": "RSRoute_my_key", "max_retries": 0})
+        assert res_500.status_code == 500
+        assert res_500.json().get("status_code") == 500
+    finally:
+        if orig_master is not None:
+            os.environ["RSRoute_MASTER_KEY"] = orig_master
+        else:
+            os.environ.pop("RSRoute_MASTER_KEY", None)
+
+    # 4. 503 Service Unavailable when provider API key is missing in env
+    provider_env_checks = [
+        ("/v1/gemini/chat", "GOOGLE_API_KEY"),
+        ("/v1/mistral/chat", "MISTRAL_API_KEY"),
+        ("/v1/groq/chat", "GROQ_API_KEY"),
+        ("/v1/openrouter/chat", "OPENROUTER_API_KEY"),
+        ("/v1/openai/chat", "OPENAI_API_KEY"),
+    ]
+    for ep, env_var in provider_env_checks:
+        orig_val = os.environ.pop(env_var, None)
+        try:
+            res_503 = client.post(ep, json={"query": "Hello", "master_key": "RSRoute_my_key", "max_retries": 0})
+            assert res_503.status_code == 503, f"{ep} expected 503, got {res_503.status_code}"
+            assert res_503.json().get("status_code") == 503
+        finally:
+            if orig_val is not None:
+                os.environ[env_var] = orig_val
+
+    # 5. 400 Bad Request on invalid tools_info in /agent
+    orig_groq = os.environ.get("GROQ_API_KEY")
+    try:
+        os.environ["GROQ_API_KEY"] = "fake_groq_key"
+        res_400_tools = client.post("/v1/groq/agent", json={
+            "query": "Hello",
+            "master_key": "RSRoute_my_key",
+            "tools_info": [],
+            "max_retries": 0,
+        })
+        assert res_400_tools.status_code == 400
+        assert res_400_tools.json().get("status_code") == 400
+
+        # 6. 200 OK on successful mocked model invocation
+        fake_msg = AIMessage(content="Hello back!", usage_metadata={"input_tokens": 1, "output_tokens": 2, "total_tokens": 3})
+        fake_instance = MagicMock(return_value=fake_msg)
+        fake_instance.get_params.return_value = {"model": "openai/gpt-oss-120b"}
+        with patch("app.server.groq_route.ChatGroq", return_value=fake_instance):
+            res_200 = client.post("/v1/groq/chat", json={"query": "Hello", "master_key": "RSRoute_my_key", "max_retries": 0})
+            assert res_200.status_code == 200
+            assert res_200.json().get("status_code") == 200
+            assert res_200.json().get("content") == "Hello back!"
+
+        # 7. 504 / 429 / 502 runtime error classification
+        assert classify_runtime_error(InvalidRequest("bad")) == 400
+        assert classify_runtime_error(TimeoutError("request timed out")) == 504
+        assert classify_runtime_error(RuntimeError("429 rate limit exceeded")) == 429
+        assert classify_runtime_error(ConnectionError("upstream unreachable")) == 502
+
+        fake_instance.side_effect = TimeoutError("upstream request timed out")
+        with patch("app.server.groq_route.ChatGroq", return_value=fake_instance):
+            res_504 = client.post("/v1/groq/chat", json={"query": "Hello", "master_key": "RSRoute_my_key", "max_retries": 0})
+            assert res_504.status_code == 504
+            assert res_504.json().get("status_code") == 504
+    finally:
+        if orig_groq is not None:
+            os.environ["GROQ_API_KEY"] = orig_groq
+        else:
+            os.environ.pop("GROQ_API_KEY", None)
+
+    return True, "All HTTP status code checks (200, 400, 401, 429, 500, 502, 503, 504) passed"
 

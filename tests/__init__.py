@@ -24,6 +24,7 @@ from .base_estimator_test import (
     test_openrouter_endpoints,
     test_openai_endpoints,
     test_agent_endpoints,
+    test_status_codes,
 )
 
 # Added logger for colorful logging in test cases
@@ -49,4 +50,5 @@ __all__ = [
     "test_openrouter_endpoints",
     "test_openai_endpoints",
     "test_agent_endpoints",
+    "test_status_codes",
 ]
