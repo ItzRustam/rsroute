@@ -3,7 +3,18 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 from langchain_openrouter import ChatOpenRouter  as _LangchainChatOpenRouter
+from openrouter.utils import RetryConfig, BackoffStrategy
 from app.Errors import *
+
+
+def _disable_retries_if_zero(lc_model: _LangchainChatOpenRouter, max_retries: int) -> None:
+    """Disable OpenRouter SDK's default retry backoff when max_retries <= 0."""
+    if max_retries <= 0 and hasattr(lc_model, "client") and hasattr(lc_model.client, "sdk_configuration"):
+        lc_model.client.sdk_configuration.retry_config = RetryConfig(
+            strategy="none",
+            backoff=BackoffStrategy(0, 0, 1.0, 0),
+            retry_connection_errors=False,
+        )
 from typing import Any, Dict, List, Optional
 from langchain_core.messages import AIMessage
 from langchain_core.tools import tool, StructuredTool
@@ -78,6 +89,7 @@ class ChatOpenRouter(BaseChatModel):
                                                max_retries=max_retries,
                                                openrouter_provider=providers,
                                                model_kwargs=model_kwargs)
+        _disable_retries_if_zero(self._model, max_retries)
 
         self._params : Dict[str, Any] = {
             "model":model,
@@ -173,7 +185,7 @@ class OpenRouterAgent(BaseAgentModel):
         }
 
         # Hidden Agent Model
-        self._model = _LangchainChatOpenRouter(
+        base_model = _LangchainChatOpenRouter(
             model=model,
             api_key=api_key,
             temperature=temperature,
@@ -185,7 +197,9 @@ class OpenRouterAgent(BaseAgentModel):
             max_retries=max_retries,
             openrouter_provider=providers,
             model_kwargs=model_kwargs
-        ).bind_tools(tools=created_tools)
+        )
+        _disable_retries_if_zero(base_model, max_retries)
+        self._model = base_model.bind_tools(tools=created_tools)
 
         self.__agent = self._model
         self.__params = self._params
